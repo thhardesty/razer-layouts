@@ -1,0 +1,166 @@
+# razer-layouts
+
+Per-key lighting layouts for Razer keyboards that expose a **6×16 LED matrix** through
+[OpenRazer](https://openrazer.github.io/) — 22 ready-made layouts, a CLI to apply them,
+and a small PyQt6 picker with live previews, an animation-speed slider and a tray icon.
+
+Developed against a **Razer Blade 14 (2023)** (`1532:029D`), but everything works on the
+matrix rather than on individual keys, so any OpenRazer device reporting a 6×16 matrix
+should work unchanged.
+
+![The layout picker](docs/app.png)
+
+## Features
+
+- **22 layouts** — gradients, barcodes, key zones and six animated effects (see the gallery below)
+- **Real per-key colour** — writes the whole 6×16 framebuffer at 10 fps, no vendor software
+- **Animated effects** that actually look animated: an ember bed with flames rising, a rolling
+  swell, falling droplets, Matrix-style digital rain, a spinning bar and a snake
+- **Honest previews** — each card renders the same pixels the keyboard gets, at the same frame rate
+- **Hover to fast-forward** any preview
+- **Speed slider** (5%–300%) that scales previews and hardware together, and is remembered
+- **Brightness control** and a *Lights off* button
+- **Closes to the system tray** — the animation keeps running with no window open
+- **Remembers what was applied** across restarts, and the CLI and GUI share that state
+
+## Requirements
+
+| | |
+|---|---|
+| OS | Linux (tested on openSUSE Tumbleweed; any distro with OpenRazer works) |
+| Hardware | Any Razer device OpenRazer exposes with a 6×16 matrix (Blade 14 2023 tested) |
+| Runtime | `openrazer-daemon` running, `python3-openrazer` |
+| GUI only | PyQt6 (`python3-pyqt6` / `python3-PyQt6`) |
+
+You must already have OpenRazer installed and working — check with:
+
+```bash
+lsusb | grep -i razer          # device present
+systemctl --user status openrazer-daemon
+```
+
+## Install
+
+```bash
+git clone https://github.com/thhardesty/razer-layouts.git
+cd razer-layouts
+./install.sh
+```
+
+That copies both programs into `~/.local/bin`, writes a menu entry
+(*Razer Layouts* under Settings), and warns you if a dependency is missing.
+Make sure `~/.local/bin` is on your `PATH`.
+
+Or run straight from the checkout, no install:
+
+```bash
+./razer_layouts_gui.py                 # the picker
+./razer_layouts.py --list              # the CLI
+```
+
+## GUI
+
+Click a card to apply it. Cards marked **always animated** start moving the moment you pick
+them; the others have an **Animate** switch for the still version.
+
+- **Brightness** — device brightness, 0–100%
+- **Speed** — how fast animations run, 5–300% (100% = real time). The setting is saved
+- **Hover a card** — plays that preview at 6× so you can see the whole cycle
+- **Close the window** — keeps running in the tray; right-click the tray icon for
+  *Show window*, *Pause animation* or *Quit*. Left-click restores the window
+
+![Every layout](docs/layouts.png)
+
+`●` = always animated · `○` = animated, on a switch
+
+## CLI
+
+```bash
+razer-layouts --list                     # every layout, with a description
+razer-layouts --set aurora               # apply a static frame
+razer-layouts --set aurora --brightness 80
+razer-layouts --animate ocean            # animate until Ctrl-C
+razer-layouts --animate fire --speed 0.5 # slower than real time
+razer-layouts --animate spin --duration 30
+razer-layouts --off                      # lights off
+razer-layouts --calibrate                # paint each matrix row a distinct colour
+```
+
+`--animate` uses your saved speed setting unless you pass `--speed`.
+
+Because it needs no GUI toolkit, the CLI is the way to run an animation with no session at
+all — cron, SSH, or a `systemd --user` unit:
+
+```ini
+# ~/.config/systemd/user/razer-ocean.service
+[Unit]
+Description=Razer keyboard ocean animation
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/razer-layouts --animate ocean
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+## Layouts
+
+| Static (9) | Animated (13) |
+|---|---|
+| `razer-green` classic #00FF00 | `aurora` diagonal teal → green → violet |
+| `night-ops` dark amber, lit function row | `heatmap` blue→red across the columns |
+| `deep-sea` navy at top, aqua at bottom | `scanlines` barcode columns of green |
+| `keycaps` bright rim, dark interior | `sunset` orange → pink → purple |
+| `checker` alternating soft-green cells | `neon-veins` magenta ribs on near-black |
+| `gamer` WASD + space + mods, red Esc | `matrix` soft-green churn |
+| `homerow` lit home row, white F/J bumps | `wasd-pulse` WASD breathing, rest dim |
+| `esc-alert` amber function row, red Esc | `ocean` rolling swell, bright crests |
+| `fkeys` F-row split green / blue | `fire` ember bed below, flames rising |
+| | `rain` droplets falling, fading tails |
+| | `digital-rain` tight falling columns |
+| | `spin` solid bar sweeping the rim |
+| | `snake` trailing green snake |
+
+## Adding a layout
+
+Layouts are plain functions of `(row, col, t)` returning an `(r, g, b)` tuple, registered in
+one dict in `razer_layouts.py`:
+
+```python
+def lay_my_idea(r, c, t=0.0):
+    return hsv((c / COLS + t * 0.1) % 1.0, 0.9, 0.9)
+
+LAYOUTS = {
+    ...
+    "my-idea": (lay_my_idea, "one-line description for the card"),
+}
+```
+
+To animate it in the GUI, add the name to `ANIMATED`. Add it to `ALWAYS_ANIMATED` too if it
+only makes sense in motion — that removes the per-card switch and animates it on selection.
+Keep `t=0` as a sensible still frame, since that is what `--set` paints.
+
+## How it works
+
+- `razer_layouts.py` is the engine: it owns the layouts, the state file
+  (`~/.config/razer-layouts/state.json`) and all device I/O through the OpenRazer D-Bus daemon.
+- `razer_layouts_gui.py` imports it (`SourceFileLoader`) so there is exactly one source of
+  truth, and paints the same functions into a `QPixmap` for each card.
+- A frame is a flat list of 96 `(r, g, b)` triples handed to `setKeyRow`; at 10 fps that is
+  ~1 KB/s over D-Bus, which is why no kernel module or `lighting_custom` capability is needed.
+
+Known rough edges on the Blade 14 (2023):
+
+- The device reports `lighting_led_matrix` but **not** `lighting_custom`, so reading `effect`
+  back gives a stale value — trust the state file, not the readback.
+- Polychromatic's devicemaps for Blade models number columns `1..15` while the OpenRazer
+  matrix is `0..15`, and no official row/col → physical-key map is published. That is why the
+  layouts are gradients and zones rather than key art; `tools/keymap_from_svg.py` extracts a
+  best-effort map from a devicemap SVG if you want to try key-specific effects, and
+  `--calibrate` paints the rows so you can verify it.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
