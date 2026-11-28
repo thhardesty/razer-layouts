@@ -12,6 +12,7 @@ import sys
 import time
 
 from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap, QCursor, QPalette
 from PyQt6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout,
                              QLabel, QMainWindow, QMenu, QPushButton, QScrollArea,
@@ -29,6 +30,11 @@ def _find_engine():
 
 
 SCRIPT = _find_engine()
+# One animator per session. Two copies means two processes writing frames to the
+# same 96-LED framebuffer and fighting over it, so a second launch hands off to
+# the first instead of starting another.
+SOCKET = f"razer-layouts-gui-{os.getuid()}"
+
 ANIM_MS = 100      # frame interval for previews and the keyboard
 HOVER_MS = 45      # faster interval while a card is hovered
 HOVER_SPEED = 6.0  # how much hovering fast-forwards a preview
@@ -350,6 +356,7 @@ class Main(QMainWindow):
 
         self._restore()
         self._sync_timer()
+        self._build_ipc()
         self._build_tray()
         self.resize(900, 720)
 
@@ -491,6 +498,23 @@ class Main(QMainWindow):
             self.status.setText("Lights off — pick a layout to turn them back on.")
 
 
+    # ---------------------------------------------------------------- single instance
+    def _build_ipc(self):
+        self.server = QLocalServer(self)
+        if not self.server.listen(SOCKET):
+            # a socket left behind by a crash: clear it and retry once
+            QLocalServer.removeServer(SOCKET)
+            self.server.listen(SOCKET)
+        self.server.newConnection.connect(self._ipc_connection)
+
+    def _ipc_connection(self):
+        conn = self.server.nextPendingConnection()
+        if conn is None:
+            return
+        conn.readyRead.connect(conn.deleteLater)
+        conn.disconnected.connect(conn.deleteLater)
+        self._show_window()
+
     # ---------------------------------------------------------------- tray
     def _tray_icon(self):
         """Tiny render of the active layout, so the tray shows what is on."""
@@ -593,8 +617,24 @@ class Main(QMainWindow):
         QApplication.quit()
 
 
+def already_running():
+    """True if another copy owns the socket; asks it to show its window."""
+    sock = QLocalSocket()
+    sock.connectToServer(SOCKET)
+    if not sock.waitForConnected(400):
+        return False
+    sock.write(b"show")
+    sock.flush()
+    sock.waitForBytesWritten(400)
+    sock.disconnectFromServer()
+    return True
+
+
 def main():
     app = QApplication(sys.argv)
+    if already_running():
+        print("razer-layouts is already running -- raised its window instead")
+        sys.exit(0)
     app.setQuitOnLastWindowClosed(False)   # closing the window parks it in the tray
     app.setApplicationName("Razer Layouts")
     app.setDesktopFileName("razer-layouts")

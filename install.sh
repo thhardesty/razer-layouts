@@ -30,6 +30,9 @@ if ! pgrep -f '[o]penrazer-daemon' >/dev/null 2>&1; then
 fi
 
 # --- install
+if pgrep -f '[r]azer-layouts-gui' >/dev/null 2>&1; then
+    warn "razer-layouts-gui is running: restart it (or quit it from the tray) to pick up the new code"
+fi
 mkdir -p "$BIN" "$APPS"
 install -m 0755 "$HERE/razer_layouts.py"     "$BIN/razer-layouts"
 install -m 0755 "$HERE/razer_layouts_gui.py" "$BIN/razer-layouts-gui"

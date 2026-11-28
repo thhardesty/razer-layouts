@@ -21,6 +21,8 @@ should work unchanged.
 - **Speed slider** (5%–300%) that scales previews and hardware together, and is remembered
 - **Brightness control** and a *Lights off* button
 - **Closes to the system tray** — the animation keeps running with no window open
+- **One instance only** — launching it again raises the running window instead of starting
+  a second animator
 - **Remembers what was applied** across restarts, and the CLI and GUI share that state
 
 ## Requirements
@@ -160,6 +162,24 @@ Known rough edges on the Blade 14 (2023):
   layouts are gradients and zones rather than key art; `tools/keymap_from_svg.py` extracts a
   best-effort map from a devicemap SVG if you want to try key-specific effects, and
   `--calibrate` paints the rows so you can verify it.
+
+## Troubleshooting
+
+**The keyboard flickers between two patterns, or a layout you didn't pick keeps coming back.**
+That is two copies of the app (or an old install) animating at once — each one writes its own
+frame to the same 96 LEDs, so they overwrite each other. Current versions refuse to start a
+second copy, but a copy started before you updated still counts:
+
+```bash
+ps -eo pid,cmd | grep '[r]azer-layouts-gui'   # list them
+pkill -f razer-layouts-gui                    # stop them all, then start one
+```
+
+**`--set` reports success but nothing changes.** Another animator is still writing frames;
+stop it as above. Static layouts are a single frame, so anything painting continuously wins.
+
+**`effect` reads back as `none` even though the LEDs are lit.** Expected on this device — it
+exposes `lighting_led_matrix` without `lighting_custom` (see *How it works*).
 
 ## License
 
