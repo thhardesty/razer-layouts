@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Trent Hardesty
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Per-key lighting layouts for Razer keyboards with a 6x16 LED matrix.
 
     razer-layouts --list

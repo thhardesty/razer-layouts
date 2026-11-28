@@ -1,4 +1,7 @@
 #!/usr/bin/python3
+# SPDX-FileCopyrightText: 2026 Trent Hardesty
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Extract the key -> matrix-cell map from a Polychromatic devicemap SVG.
 
 Polychromatic's per-key editor locates keys by element id `x{col}-y{row}` and each

@@ -183,4 +183,19 @@ exposes `lighting_led_matrix` without `lighting_custom` (see *How it works*).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+**GPL-3.0-or-later** — see [LICENSE](LICENSE). The full text is the standard GNU GPL v3;
+the "or later" part is expressed by the `SPDX-License-Identifier` headers in each source file.
+
+Why copyleft rather than permissive: the layouts themselves are just matrices of colour, but
+`razer_layouts.py` imports `openrazer.client` in-process, and OpenRazer is
+GPL-2.0-or-later. Treating that import as linking a GPL library, the combined work has to be
+GPL-compatible — hence GPLv3, which is the version compatible with the dependency.
+
+**What this means in practice:** you're free to reuse these layouts in your own project,
+including a KDE plasmoid, as long as that project is GPL-3.0-compatible (GPL-2.0-or-later,
+LGPL-2.1-or-later, GPL-3.0, …). It does not permit folding the code into closed-source
+software. If you only want the colour functions, they have no dependencies at all and are
+easy to copy into anything copyleft-compatible.
+
+Commits before the license change were published under MIT — those copies keep their MIT
+terms, as that grant can't be revoked.

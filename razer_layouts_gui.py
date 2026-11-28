@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Trent Hardesty
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 """Razer Layouts — clickable per-key layout picker for Razer 6x16 matrix keyboards.
 
 Single-file PyQt6 app. Layout definitions, animation metadata and the paint

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Trent Hardesty
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Install razer-layouts into ~/.local/bin and add a desktop entry.
 #   ./install.sh              install
 #   ./install.sh --uninstall  remove everything this script created
