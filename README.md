@@ -45,6 +45,20 @@ systemctl --user status openrazer-daemon
 
 ## Install
 
+### openSUSE (packaged)
+
+```bash
+sudo zypper install --allow-unsigned-rpm razer-layouts-1.1-0.noarch.rpm
+```
+
+Grab the RPM from [Releases](https://github.com/thhardesty/razer-layouts/releases/latest).
+It installs to `/usr/bin` with a menu entry, and declares its dependencies
+(`python3-PyQt6`, `python3-openrazer`, `openrazer-daemon`) so zypper treats them as
+required rather than orphaned. Rebuild it yourself with `./packaging/build-rpm.sh`
+(needs `rpm-build`). Don't also run `install.sh` — that would be a second install.
+
+### Any distro (user install)
+
 ```bash
 git clone https://github.com/thhardesty/razer-layouts.git
 cd razer-layouts
