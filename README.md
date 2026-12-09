@@ -20,6 +20,8 @@ should work unchanged.
 - **Hover to fast-forward** any preview
 - **Speed slider** (5%–300%) that scales previews and hardware together, and is remembered
 - **Brightness control** and a *Lights off* button
+- **Mouse sync** — a Razer mouse takes the active layout's dominant colour, at the keyboard's
+  brightness or its own
 - **Closes to the system tray** — the animation keeps running with no window open
 - **One instance only** — launching it again raises the running window instead of starting
   a second animator
@@ -106,6 +108,36 @@ Restart=on-failure
 [Install]
 WantedBy=default.target
 ```
+
+## Mouse sync
+
+A mouse has one or two LEDs, not a 96-cell matrix, so the most it can inherit from a layout
+is its colour. Turn on **Sync to layout colour** and the mouse is set to the layout's
+dominant hue:
+
+- the frame is bucketed by hue and the heaviest bucket wins, weighted towards saturated,
+  bright cells — a plain average turns mud (green + magenta → grey)
+- the winner is then lifted to a saturation/value floor, because the honest average of a
+  mostly-dark layout (`rain` → `#164477`) reads as mud at logo size; the hue is untouched,
+  so it still matches
+- it re-evaluates as an animation plays, throttled to ~2 Hz so the mouse breathes with the
+  keyboard instead of strobing at 10 fps
+- **same brightness** follows the keyboard slider; untick it to give the mouse its own level
+- *Lights off* turns the mouse off too
+
+From the CLI:
+
+```bash
+razer-layouts --set fire --mouse                # layout + matching mouse colour
+razer-layouts --set fire --mouse-brightness 30  # mouse dimmer than the keyboard
+razer-layouts --mouse                           # resync to the active layout
+razer-layouts --mouse-off                       # mouse lighting off
+```
+
+**Polychromatic conflict:** both programs write the same device, so if Polychromatic is
+running it will re-apply its own effect over yours. Quit it (or leave the mouse alone in it)
+while this app owns the mouse; the app warns you in its status line when it detects
+Polychromatic.
 
 ## Layouts
 

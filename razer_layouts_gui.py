@@ -17,9 +17,23 @@ import time
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap, QCursor, QPalette
-from PyQt6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout,
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout,
                              QLabel, QMainWindow, QMenu, QPushButton, QScrollArea,
                              QSlider, QSystemTrayIcon, QVBoxLayout, QWidget)
+
+def polychromatic_running():
+    """Polychromatic re-applies its own effects, so it fights us for the mouse."""
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/comm") as fh:
+                if "polychromatic" in fh.read():
+                    return True
+        except OSError:
+            continue
+    return False
+
 
 def _find_engine():
     """Locate razer_layouts.py: sibling of this file first, then PATH/install dir."""
@@ -248,6 +262,7 @@ class Main(QMainWindow):
         self.speed = 1.0
         self.paused = False
         self.paused_at = 0.0
+        self.mouse_t = 0.0      # last time the mouse was updated (throttle)
         self.quitting = False
         self.tray_hinted = False
         self.tray = None
@@ -335,6 +350,48 @@ class Main(QMainWindow):
         ctl.addWidget(off)
         outer.addLayout(ctl)
 
+        # ---- mouse row: one static colour, taken from the active layout
+        try:
+            self.mouse = RL.mouse_device()
+        except SystemExit:
+            self.mouse = None
+        mrow = QHBoxLayout()
+        mrow.setSpacing(10)
+        mrow.addWidget(QLabel("Mouse"))
+        self.mouse_cb = QCheckBox("Sync to layout colour")
+        self.mouse_cb.toggled.connect(self._mouse_changed)
+        mrow.addWidget(self.mouse_cb)
+        self.mouse_follow = QCheckBox("same brightness")
+        self.mouse_follow.setChecked(True)
+        self.mouse_follow.toggled.connect(self._mouse_changed)
+        mrow.addWidget(self.mouse_follow)
+        self.mouse_slider = QSlider(Qt.Orientation.Horizontal)
+        self.mouse_slider.setRange(0, 100)
+        self.mouse_slider.setFixedWidth(120)
+        self.mouse_slider.setValue(50)
+        self.mouse_slider.valueChanged.connect(self._mouse_changed)
+        mrow.addWidget(self.mouse_slider)
+        self.mouse_pct = QLabel("50%")
+        self.mouse_pct.setFixedWidth(38)
+        mrow.addWidget(self.mouse_pct)
+        self.mouse_swatch = QLabel()
+        self.mouse_swatch.setFixedSize(20, 16)
+        mrow.addWidget(self.mouse_swatch)
+        self.mouse_hex = QLabel("—")
+        self.mouse_hex.setStyleSheet("font-size:10.5px; color:palette(mid);")
+        mrow.addWidget(self.mouse_hex)
+        mrow.addStretch(1)
+        outer.addLayout(mrow)
+
+        if self.mouse is None:
+            for w in (self.mouse_cb, self.mouse_follow, self.mouse_slider):
+                w.setEnabled(False)
+            self.mouse_hex.setText("no Razer mouse detected")
+        else:
+            self.mouse_hex.setText(self.mouse.name)
+            self.mouse_follow.setChecked(True)
+            self._mouse_lock()
+
         # ---- cards
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -358,6 +415,10 @@ class Main(QMainWindow):
         outer.addWidget(self.status)
 
         self._restore()
+        if polychromatic_running():
+            self.status.setText(
+                "Polychromatic is running — it will fight this app for the mouse. "
+                "Quit it (or leave the mouse alone in it) while syncing.")
         self._sync_timer()
         self._build_ipc()
         self._build_tray()
@@ -379,6 +440,18 @@ class Main(QMainWindow):
         self.speed_pct.setText(f"{int(round(sp * 100))}%")
         for c in self.cards.values():
             c.speed = sp
+
+        if self.mouse is not None:
+            mstate = RL.get_mouse()
+            for w in (self.mouse_cb, self.mouse_follow, self.mouse_slider):
+                w.blockSignals(True)
+            self.mouse_cb.setChecked(mstate["enabled"])
+            self.mouse_follow.setChecked(mstate["follow"])
+            if mstate["brightness"] is not None:
+                self.mouse_slider.setValue(int(round(mstate["brightness"])))
+            for w in (self.mouse_cb, self.mouse_follow, self.mouse_slider):
+                w.blockSignals(False)
+            self._mouse_lock()
 
         key = st.get("layout")
         if key not in self.cards:
@@ -445,6 +518,7 @@ class Main(QMainWindow):
                     card.refresh()
         if not self.paused and self._active_animating():
             self._paint()
+        self._sync_mouse()
 
     # ---------------------------------------------------------------- actions
     def _brightness(self, v):
@@ -452,6 +526,8 @@ class Main(QMainWindow):
         if self.dev:
             self.dev.brightness = float(v)
         self._update_banner()
+        self._mouse_lock()
+        self._sync_mouse(force=True)
 
     def pick(self, key):
         for k, card in self.cards.items():
@@ -463,6 +539,7 @@ class Main(QMainWindow):
         RL.save_state(key, self.cards[key].anim_active())
         self._sync_timer()
         self._update_banner()
+        self._sync_mouse(force=True)
         self.status.setText("")
 
     def _paint(self):
@@ -493,6 +570,11 @@ class Main(QMainWindow):
     def _off(self):
         if self.dev:
             self.dev.fx.none()
+            if self.mouse and self.mouse_cb.isChecked():
+                try:
+                    self.mouse.fx.none()
+                except Exception:
+                    pass
             for card in self.cards.values():
                 card.set_selected(False)
             self.current = None
@@ -500,6 +582,55 @@ class Main(QMainWindow):
             self._update_banner()
             self.status.setText("Lights off — pick a layout to turn them back on.")
 
+
+    # ---------------------------------------------------------------- mouse
+    def _mouse_lock(self):
+        """The slider only means anything when not following the keyboard."""
+        follow = self.mouse_follow.isChecked()
+        self.mouse_slider.setEnabled(not follow)
+        if follow:                      # mirror the keyboard so the row reads true
+            self.mouse_slider.blockSignals(True)
+            self.mouse_slider.setValue(self.slider.value())
+            self.mouse_slider.blockSignals(False)
+        self.mouse_pct.setText(f"{self.mouse_slider.value()}%")
+
+    def _mouse_changed(self, *_):
+        self._mouse_lock()
+        if not self.mouse:
+            return
+        RL.save_mouse(enabled=self.mouse_cb.isChecked(),
+                      brightness=None if self.mouse_follow.isChecked()
+                      else self.mouse_slider.value(),
+                      follow=self.mouse_follow.isChecked())
+        if self.mouse_cb.isChecked():
+            self._sync_mouse(force=True)
+        else:
+            self.mouse_swatch.setStyleSheet("")
+            self.mouse_hex.setText(self.mouse.name)
+
+    def _sync_mouse(self, force=False):
+        """Push the layout's dominant colour to the mouse (~2 Hz is plenty)."""
+        if not (self.mouse and self.mouse_cb.isChecked() and self.current):
+            return
+        now = time.time()
+        if not force and now - self.mouse_t < 0.45:
+            return
+        self.mouse_t = now
+        fn = RL.LAYOUTS[self.current][0]
+        t = (self.kb_base + (now - self.kb_t0) * self.speed
+             if self._active_animating() else 0.0)
+        rgb = RL.dominant_colour(fn, t)
+        bright = (self.slider.value() if self.mouse_follow.isChecked()
+                  else self.mouse_slider.value())
+        try:
+            self.mouse.brightness = float(bright)
+            self.mouse.fx.static(*rgb)
+        except Exception as exc:                      # unplugged mid-session, etc.
+            self.mouse_hex.setText(f"mouse error: {exc}")
+            return
+        self.mouse_swatch.setStyleSheet(
+            f"background: rgb{rgb}; border-radius:4px; border:1px solid palette(mid);")
+        self.mouse_hex.setText(f"#{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}  @ {bright}%")
 
     # ---------------------------------------------------------------- single instance
     def _build_ipc(self):

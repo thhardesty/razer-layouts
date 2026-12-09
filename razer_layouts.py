@@ -48,14 +48,79 @@ def session_env():
         pass
 
 
-def device():
+def devices():
     session_env()
     from openrazer.client import DeviceManager
     dm = DeviceManager()
     dm.sync_effects = False
     if not dm.devices:
         sys.exit("No Razer devices found -- is openrazer-daemon running?")
-    return dm.devices[0]
+    return dm.devices
+
+
+def device():
+    """The matrix keyboard, falling back to whatever else is attached."""
+    found = devices()
+    for d in found:
+        if getattr(d, "type", "") == "keyboard":
+            return d
+    return found[0]
+
+
+def mouse_device():
+    """First Razer mouse the daemon knows about, or None."""
+    try:
+        for d in devices():
+            if getattr(d, "type", "") == "mouse":
+                return d
+    except SystemExit:
+        pass
+    return None
+
+
+def dominant_colour(fn, t=0.0, rows=ROWS, cols=COLS, vivid=True):
+    """The colour a layout 'reads as' -- modal hue, weighted by vividness.
+
+    A plain average of a layout turns muddy (green + magenta -> grey), so the
+    pixels are bucketed by hue and the heaviest bucket wins, weighted towards
+    saturated and bright cells. Achromatic pixels still count a little, so a
+    white-on-black layout yields white rather than nothing.
+
+    ``vivid`` lifts the result's saturation and value floor: a mouse logo is a
+    tiny, single-hue light, and the honest average of a mostly-dark layout reads
+    as mud at that size (rain -> #164477). Hue is preserved, so it still matches.
+    """
+    bins = {}
+    for r in range(rows):
+        for c in range(cols):
+            rr, gg, bb = (max(0, min(255, int(v))) for v in fn(r, c, t))
+            if rr + gg + bb < 24:
+                continue
+            h, s, v = colorsys.rgb_to_hsv(rr / 255.0, gg / 255.0, bb / 255.0)
+            weight = (s ** 1.5) * (v ** 2) + 0.02
+            bins.setdefault(int(h * 24) % 24, []).append(((rr, gg, bb), weight))
+    if not bins:
+        return (0, 0, 0)
+    best = max(bins.values(), key=lambda items: sum(w for _, w in items))
+    total = sum(w for _, w in best) or 1.0
+    r = sum(px[0] * w for px, w in best) / total
+    g = sum(px[1] * w for px, w in best) / total
+    b = sum(px[2] * w for px, w in best) / total
+    if vivid:
+        h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        r, g, b = (x * 255 for x in colorsys.hsv_to_rgb(h, max(s, 0.80), max(v, 0.85)))
+    return tuple(max(0, min(255, int(round(x)))) for x in (r, g, b))
+
+
+def paint_mouse(colour, brightness=None):
+    """Set a mouse to one static colour. Returns the device, or None if absent."""
+    m = mouse_device()
+    if m is None:
+        return None
+    if brightness is not None:
+        m.brightness = float(max(0.0, min(100.0, brightness)))
+    m.fx.static(*colour)
+    return m
 
 
 def scale(rgb, factor):
@@ -430,6 +495,29 @@ def save_speed(speed):
     _write_state(st)
 
 
+def save_mouse(enabled=None, brightness=None, follow=None):
+    st = load_state()
+    m = st.get("mouse") or {"enabled": False, "brightness": None, "follow": True}
+    if enabled is not None:
+        m["enabled"] = bool(enabled)
+    if brightness is not None:
+        m["brightness"] = float(brightness)
+    if follow is not None:
+        m["follow"] = bool(follow)
+        if m["follow"]:
+            m["brightness"] = None      # ignored while following the keyboard
+    st["mouse"] = m
+    _write_state(st)
+    return m
+
+
+def get_mouse():
+    m = load_state().get("mouse") or {}
+    return {"enabled": bool(m.get("enabled", False)),
+            "brightness": m.get("brightness"),
+            "follow": bool(m.get("follow", True))}
+
+
 def get_speed():
     try:
         return float(load_state().get("speed", 1.0))
@@ -483,9 +571,17 @@ def main():
     ap.add_argument("--duration", type=float, default=0, help="animation seconds (0 = forever)")
     ap.add_argument("--calibrate", action="store_true", help="paint rows distinctly")
     ap.add_argument("--off", action="store_true", help="lights off")
+    ap.add_argument("--mouse", action="store_true",
+                    help="also set the mouse to the layout's dominant colour")
+    ap.add_argument("--mouse-brightness", type=float, metavar="0-100",
+                    help="mouse brightness (implies --mouse; default: match the keyboard)")
+    ap.add_argument("--mouse-off", action="store_true", help="mouse lighting off")
     args = ap.parse_args()
 
-    if args.list or not any([args.set, args.animate, args.calibrate, args.off]):
+    want_mouse = args.mouse or args.mouse_brightness is not None
+
+    if args.list or not any([args.set, args.animate, args.calibrate, args.off,
+                             args.mouse_off, want_mouse]):
         width = max(len(k) for k in LAYOUTS)
         for k, (_, desc) in LAYOUTS.items():
             tag = "  [animated]" if k in ANIMATED else ""
@@ -494,8 +590,39 @@ def main():
 
     dev = device()
 
+    if args.mouse_off:
+        m = mouse_device()
+        if m is None:
+            sys.exit("no Razer mouse found")
+        m.fx.none()
+        save_mouse(enabled=False)
+        print("mouse lighting off")
+        return
+
+    if want_mouse and not (args.set or args.animate):
+        # stand-alone: sync the mouse to whatever layout is already active
+        key = load_state().get("layout")
+        if key not in LAYOUTS:
+            sys.exit("no active layout to take a colour from -- use --set or --mouse with a layout")
+        bright = args.mouse_brightness
+        if bright is None:
+            bright = dev.brightness
+        colour = dominant_colour(LAYOUTS[key][0])
+        m = paint_mouse(colour, bright)
+        if m is None:
+            sys.exit("no Razer mouse found")
+        save_mouse(enabled=True, brightness=args.mouse_brightness,
+                   follow=args.mouse_brightness is None)
+        print(f"mouse <- {key}: #{colour[0]:02X}{colour[1]:02X}{colour[2]:02X} "
+              f"at {m.brightness:.0f}%")
+        return
+
     if args.off:
         dev.fx.none()
+        if want_mouse:
+            m = mouse_device()
+            if m is not None:
+                m.fx.none()
         save_state(None)
         print("lights off")
         return
@@ -513,6 +640,17 @@ def main():
         print(f"applied '{args.set}'  brightness={dev.brightness}")
         if args.set in ALWAYS_ANIMATED:
             print(f"   '{args.set}' is an animated layout -- run with --animate to see it move")
+        if want_mouse:
+            bright = args.mouse_brightness if args.mouse_brightness is not None else dev.brightness
+            colour = dominant_colour(LAYOUTS[args.set][0])
+            m = paint_mouse(colour, bright)
+            if m is None:
+                print("   (no Razer mouse found -- skipping)")
+            else:
+                save_mouse(enabled=True, brightness=args.mouse_brightness,
+                           follow=args.mouse_brightness is None)
+                print(f"   mouse <- #{colour[0]:02X}{colour[1]:02X}{colour[2]:02X} "
+                      f"at {m.brightness:.0f}%")
         return
     if args.animate:
         if args.animate not in LAYOUTS:
