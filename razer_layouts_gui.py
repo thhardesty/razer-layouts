@@ -50,7 +50,13 @@ SCRIPT = _find_engine()
 # One animator per session. Two copies means two processes writing frames to the
 # same 96-LED framebuffer and fighting over it, so a second launch hands off to
 # the first instead of starting another.
-SOCKET = f"razer-layouts-gui-{os.getuid()}"
+#
+# The path must be ABSOLUTE: QLocalServer resolves a bare name against $TMPDIR,
+# so two processes with different TMPDIR values (a tool wrapper, a container, a
+# scratch dir) would each listen in a different place and neither would see the
+# other. XDG_RUNTIME_DIR is per-user and stable for the whole session.
+RUNTIME_DIR = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+SOCKET = os.path.join(RUNTIME_DIR, f"razer-layouts-gui-{os.getuid()}")
 
 ANIM_MS = 100      # frame interval for previews and the keyboard
 HOVER_MS = 45      # faster interval while a card is hovered

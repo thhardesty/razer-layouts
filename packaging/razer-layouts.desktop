@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Razer Layouts
+GenericName=Keyboard Lighting
+Comment=Pick per-key lighting layouts for your Razer keyboard
+Exec=razer-layouts-gui
+Icon=input-keyboard
+Terminal=false
+Categories=Settings;HardwareSettings;
+StartupWMClass=razer-layouts-gui
+Keywords=razer;chroma;rgb;keyboard;lighting;backlight;
