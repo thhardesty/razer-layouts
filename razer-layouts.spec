@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           razer-layouts
-Version:        1.1
+Version:        1.2
 Release:        0
 Summary:        Per-key RGB lighting layouts for Razer keyboards
 License:        GPL-3.0-or-later
@@ -21,7 +21,7 @@ Recommends:     openrazer-kernel-modules-dkms
 
 %description
 Per-key lighting layouts for Razer keyboards exposing a 6x16 LED matrix through
-OpenRazer: 22 layouts, a CLI to apply them, and a PyQt6 picker with live previews,
+OpenRazer: 29 layouts, a CLI to apply them, and a PyQt6 picker with live previews,
 an animation speed slider, mouse colour sync and a system tray icon.
 
 %prep
@@ -43,6 +43,10 @@ install -Dm 0644 LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
 %{_datadir}/licenses/%{name}/LICENSE
 
 %changelog
+* Sat Dec 19 2026 Trent Hardesty <140998570+thhardesty@users.noreply.github.com> - 1.2-0
+- Add seven static gradient layouts matched to the hexworld wallpaper colour
+  schemes: alien, desert, fall, forest, volcanic, winter and winter-variant
+
 * Wed Dec 09 2026 Trent Hardesty <140998570+thhardesty@users.noreply.github.com> - 1.1-0
 - Single-instance socket moved to an absolute path in XDG_RUNTIME_DIR: a bare name
   resolves against $TMPDIR, so two processes with different TMPDIR values each

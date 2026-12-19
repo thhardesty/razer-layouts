@@ -1,7 +1,7 @@
 # razer-layouts
 
 Per-key lighting layouts for Razer keyboards that expose a **6×16 LED matrix** through
-[OpenRazer](https://openrazer.github.io/) — 22 ready-made layouts, a CLI to apply them,
+[OpenRazer](https://openrazer.github.io/) — 29 ready-made layouts, a CLI to apply them,
 and a small PyQt6 picker with live previews, an animation-speed slider and a tray icon.
 
 Developed against a **Razer Blade 14 (2023)** (`1532:029D`), but everything works on the
@@ -12,7 +12,8 @@ should work unchanged.
 
 ## Features
 
-- **22 layouts** — gradients, barcodes, key zones and six animated effects (see the gallery below)
+- **29 layouts** — gradients (including seven matched to the hexworld wallpaper colour schemes),
+  barcodes, key zones and six animated effects (see the gallery below)
 - **Real per-key colour** — writes the whole 6×16 framebuffer at 10 fps, no vendor software
 - **Animated effects** that actually look animated: an ember bed with flames rising, a rolling
   swell, falling droplets, Matrix-style digital rain, a spinning bar and a snake
@@ -48,7 +49,7 @@ systemctl --user status openrazer-daemon
 ### openSUSE (packaged)
 
 ```bash
-sudo zypper install --allow-unsigned-rpm razer-layouts-1.1-0.noarch.rpm
+sudo zypper install --allow-unsigned-rpm razer-layouts-1.2-0.noarch.rpm
 ```
 
 Grab the RPM from [Releases](https://github.com/thhardesty/razer-layouts/releases/latest).
@@ -155,7 +156,7 @@ Polychromatic.
 
 ## Layouts
 
-| Static (9) | Animated (13) |
+| Static (16) | Animated (13) |
 |---|---|
 | `razer-green` classic #00FF00 | `aurora` diagonal teal → green → violet |
 | `night-ops` dark amber, lit function row | `heatmap` blue→red across the columns |
@@ -166,10 +167,18 @@ Polychromatic.
 | `homerow` lit home row, white F/J bumps | `wasd-pulse` WASD breathing, rest dim |
 | `esc-alert` amber function row, red Esc | `ocean` rolling swell, bright crests |
 | `fkeys` F-row split green / blue | `fire` ember bed below, flames rising |
-| | `rain` droplets falling, fading tails |
-| | `digital-rain` tight falling columns |
-| | `spin` solid bar sweeping the rim |
-| | `snake` trailing green snake |
+| `alien` navy → teal → cyan → magenta | `rain` droplets falling, fading tails |
+| `desert` gold sand → amber → turquoise oasis | `digital-rain` tight falling columns |
+| `fall` autumn gold → rust → lake blue | `spin` solid bar sweeping the rim |
+| `forest` sunlit cream → forest green → blue water | `snake` trailing green snake |
+| `volcanic` ash → scorched brown → lava red | |
+| `winter` icy white → steel blue → slate shadows | |
+| `winter-variant` deep navy → cobalt → frosted blue | |
+
+The seven wallpaper gradients (`alien`, `desert`, `fall`, `forest`, `volcanic`, `winter`,
+`winter-variant`) are static colour schemes matched to the hexworld wallpaper series; the
+three winter variant wallpapers share one deep-night-blue palette, so there is one
+`winter-variant` layout for them.
 
 ## Adding a layout
 

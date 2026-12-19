@@ -240,6 +240,71 @@ def lay_sunset(r, c, t=0.0):
     return hsv(0.09 - 0.09 * p + t * 0.1, 0.95, 0.95)
 
 
+# ---------------------------------------------------------------- wallpaper gradients
+# Static colour schemes sampled from the hexworld wallpaper series: deep-night
+# blues, warm desert golds, autumn rust and lake blue, lush greens, ash and
+# lava, and icy winter pastels.
+def _gradient(stops, p):
+    """Interpolate a list of RGB stops at position p in 0..1."""
+    p = max(0.0, min(1.0, p))
+    x = p * (len(stops) - 1)
+    i = min(int(x), len(stops) - 2)
+    f = x - i
+    a, b = stops[i], stops[i + 1]
+    return tuple(int(round(a[k] + (b[k] - a[k]) * f)) for k in range(3))
+
+
+ALIEN_STOPS = [(11, 24, 47), (15, 47, 90), (17, 100, 149), (7, 211, 218), (222, 46, 173)]
+DESERT_STOPS = [(248, 202, 30), (226, 156, 32), (208, 110, 11), (159, 153, 60), (36, 158, 109)]
+FALL_STOPS = [(217, 161, 18), (207, 104, 12), (147, 47, 8), (101, 31, 7), (27, 79, 120)]
+FOREST_STOPS = [(231, 222, 167), (160, 169, 104), (81, 109, 40), (45, 87, 38), (37, 138, 232)]
+VOLCANIC_STOPS = [(202, 181, 147), (152, 96, 51), (82, 47, 26), (42, 26, 17), (241, 67, 43)]
+WINTER_STOPS = [(207, 210, 217), (153, 179, 203), (101, 160, 198), (87, 115, 138), (48, 79, 105)]
+WINTER_VARIANT_STOPS = [(7, 40, 94), (14, 60, 127), (21, 86, 170), (73, 117, 178), (135, 173, 216)]
+
+
+def lay_alien(r, c, t=0.0):
+    """Midnight navy -> deep sea teal -> electric cyan -> hot magenta."""
+    p = 0.78 * (r / (ROWS - 1)) + 0.22 * (1 - c / (COLS - 1))
+    return _gradient(ALIEN_STOPS, p)
+
+
+def lay_desert(r, c, t=0.0):
+    """Sun-baked gold and amber sand, cooling to a turquoise oasis low-left."""
+    p = 0.70 * (r / (ROWS - 1)) + 0.30 * (1 - c / (COLS - 1))
+    return _gradient(DESERT_STOPS, p)
+
+
+def lay_fall(r, c, t=0.0):
+    """Golden autumn canopy -> rust reds -> deep lake blue."""
+    p = 0.55 * (r / (ROWS - 1)) + 0.45 * (c / (COLS - 1))
+    return _gradient(FALL_STOPS, p)
+
+
+def lay_forest(r, c, t=0.0):
+    """Sunlit cream canopy -> yellow-green -> deep forest -> clear blue water."""
+    p = 0.62 * (r / (ROWS - 1)) + 0.38 * (1 - c / (COLS - 1))
+    return _gradient(FOREST_STOPS, p)
+
+
+def lay_volcanic(r, c, t=0.0):
+    """Pale volcanic ash -> scorched brown -> charcoal -> glowing lava red."""
+    p = r / (ROWS - 1)
+    return _gradient(VOLCANIC_STOPS, p)
+
+
+def lay_winter(r, c, t=0.0):
+    """Icy white snow -> pale steel blue -> slate-blue shadows."""
+    p = r / (ROWS - 1)
+    return _gradient(WINTER_STOPS, p)
+
+
+def lay_winter_variant(r, c, t=0.0):
+    """Winter night variant: deep navy -> cobalt -> frosted periwinkle."""
+    p = r / (ROWS - 1)
+    return _gradient(WINTER_VARIANT_STOPS, p)
+
+
 def lay_neon_veins(r, c, t=0.0):
     """Magenta ribs every 4th column over a near-black green base.
 
@@ -440,6 +505,13 @@ LAYOUTS = {
     "night-ops":   (lay_night_ops,   "dark amber, lit function row"),
     "deep-sea":    (lay_deep_sea,    "navy at the top -> aqua at the bottom"),
     "sunset":      (lay_sunset,      "orange -> pink -> purple, top to bottom"),
+    "alien":       (lay_alien,       "wallpaper: navy -> teal -> cyan -> magenta"),
+    "desert":      (lay_desert,      "wallpaper: gold sand -> amber -> turquoise oasis"),
+    "fall":        (lay_fall,        "wallpaper: autumn gold -> rust -> lake blue"),
+    "forest":      (lay_forest,      "wallpaper: sunlit cream -> forest green -> blue water"),
+    "volcanic":    (lay_volcanic,    "wallpaper: ash -> scorched brown -> lava red"),
+    "winter":      (lay_winter,      "wallpaper: icy white -> steel blue -> slate shadows"),
+    "winter-variant": (lay_winter_variant, "wallpaper: deep navy -> cobalt -> frosted blue"),
     "neon-veins":  (lay_neon_veins,  "magenta ribs on near-black"),
     "matrix":      (lay_matrix,      "dim green churn, animated"),
     "checker":     (lay_checker,     "alternating green cells"),
